@@ -278,9 +278,10 @@
         <th style="text-align:right">SANTA FE</th>
         <th style="text-align:right">GALICIA</th>
         <th style="text-align:right">Total del día</th>
+        <th style="text-align:right" title="Suma de los días hasta esa fecha, en orden de fecha">Acumulado</th>
       </tr></thead>
       <tbody id="bodyDiarios"></tbody>
-      <tfoot><tr><td class="tot-lbl">Totales</td><td class="ref" id="dfMacro">$0</td><td class="ref" id="dfSanta">$0</td><td class="ref" id="dfGalicia">$0</td><td class="ref" id="dfTot">$0</td></tr></tfoot>
+      <tfoot><tr><td class="tot-lbl">Totales</td><td class="ref" id="dfMacro">$0</td><td class="ref" id="dfSanta">$0</td><td class="ref" id="dfGalicia">$0</td><td class="ref" id="dfTot">$0</td><td class="ref" id="dfAcum">$0</td></tr></tfoot>
     </table>
   </div>
 
@@ -569,15 +570,17 @@ function renderDiarios(){
     if(byDay[d][c.banco]!==undefined) byDay[d][c.banco]+=c.monto; });
   const days=Object.keys(byDay).sort(cmpS(sortDir.diarios)); setArrow("sortDiarios","diarios");
   let tm=0,ts=0,tg=0;
+  const acum={}; let ac=0; Object.keys(byDay).sort().forEach(d=>{ const b=byDay[d]; ac+=b.MACRO+b["SANTA FE"]+b.GALICIA; acum[d]=ac; });
   const rows=days.map(d=>{ const b=byDay[d], tot=b.MACRO+b["SANTA FE"]+b.GALICIA; tm+=b.MACRO;ts+=b["SANTA FE"];tg+=b.GALICIA;
-    return `<tr><td>${ddmmyyyy(d)}</td><td class="ref">${b.MACRO?fmt(b.MACRO):"—"}</td><td class="ref">${b["SANTA FE"]?fmt(b["SANTA FE"]):"—"}</td><td class="ref">${b.GALICIA?fmt(b.GALICIA):"—"}</td><td class="ref">${fmt(tot)}</td></tr>`; });
-  document.getElementById("bodyDiarios").innerHTML=rows.join("")||`<tr><td colspan="5" class="msg">Sin datos con esos filtros.</td></tr>`;
+    return `<tr><td>${ddmmyyyy(d)}</td><td class="ref">${b.MACRO?fmt(b.MACRO):"—"}</td><td class="ref">${b["SANTA FE"]?fmt(b["SANTA FE"]):"—"}</td><td class="ref">${b.GALICIA?fmt(b.GALICIA):"—"}</td><td class="ref">${fmt(tot)}</td><td class="ref"><b>${fmt(acum[d])}</b></td></tr>`; });
+  document.getElementById("bodyDiarios").innerHTML=rows.join("")||`<tr><td colspan="6" class="msg">Sin datos con esos filtros.</td></tr>`;
   document.getElementById("dDias").textContent=days.length;
   document.getElementById("dTotal").textContent=fmt(tm+ts+tg);
   document.getElementById("dfMacro").textContent=fmt(tm);
   document.getElementById("dfSanta").textContent=fmt(ts);
   document.getElementById("dfGalicia").textContent=fmt(tg);
   document.getElementById("dfTot").textContent=fmt(tm+ts+tg);
+  document.getElementById("dfAcum").textContent=fmt(tm+ts+tg);
 }
 
 /* ====== RESUMEN CHEQUES ====== */
