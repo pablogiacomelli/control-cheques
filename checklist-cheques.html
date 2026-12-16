@@ -105,6 +105,8 @@
   .chartbox h3{margin:0 0 10px;font-size:13.5px;font-weight:600}
   .chartbox .cv{position:relative;height:250px}
   .chartbox.wide{grid-column:1 / -1}
+  .rangobar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .rangobar input[type=month]{background:var(--card);color:inherit;border:1px solid var(--line);border-radius:8px;padding:5px 8px;color-scheme:dark}
   @media(max-width:720px){.charts{grid-template-columns:1fr}}
 </style>
 </head>
@@ -258,7 +260,12 @@
       <div class="chartbox wide"><h3>Flujo acumulado del año — a pagar vs pagado</h3><div class="cv"><canvas id="chAcum"></canvas></div></div>
       <div class="chartbox"><h3>Por tipo (mes)</h3><div class="cv"><canvas id="chTipo"></canvas></div></div>
       <div class="chartbox"><h3>Por clase (mes)</h3><div class="cv"><canvas id="chClase"></canvas></div></div>
-      <div class="chartbox wide"><h3>Cheques por mes (cantidad)</h3><div class="cv"><canvas id="chCant"></canvas></div></div>
+      <div class="chartbox wide rangobar"><h3 style="margin:0">Cheques por mes de pago — rango</h3>
+        <span class="lbl">Desde</span><input type="month" id="rDesde">
+        <span class="lbl">Hasta</span><input type="month" id="rHasta">
+        <span class="lbl" style="opacity:.75">Usan los filtros de arriba (proveedor, temporada, etc.)</span></div>
+      <div class="chartbox"><h3>Cheques por mes (cantidad)</h3><div class="cv"><canvas id="chCant"></canvas></div></div>
+      <div class="chartbox"><h3>Cheques por mes (monto)</h3><div class="cv"><canvas id="chMontoMes"></canvas></div></div>
     </div>
   </div>
 
@@ -879,8 +886,27 @@ function renderInforme(){
       {label:"Pagado (acumulado)",data:cumPag,borderColor:PAL.pagado,backgroundColor:"rgba(63,208,138,.10)",fill:true,tension:.3}]},
     options:{plugins:{legend:{labels:{color:TX}}},scales:{x:{ticks:{color:TX},grid:{display:false}},y:{ticks:{color:TX},grid:{color:GRID}}}}});
 
-  mkChart("chCant",{type:"bar",data:{labels:MESES.map(m=>m.slice(0,3)),datasets:[{data:mCant,backgroundColor:PAL.acc,borderRadius:4}]},
-    options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:TX},grid:{display:false}},y:{ticks:{color:TX},grid:{color:GRID}}}}});
+  // 16/12/2026 (Pablo): cantidad y monto por mes de pago en un rango de meses elegible (puede cruzar años), con los filtros de arriba.
+  const rD=document.getElementById("rDesde"), rH=document.getElementById("rHasta");
+  if(!rD.value||!rH.value){ const sv=JSON.parse(localStorage.getItem("cheq_rango")||"null"); const n=new Date();
+    const ymS=(d)=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");
+    rD.value=(sv&&sv.d)||ymS(new Date(n.getFullYear(),n.getMonth()-3,1)); rH.value=(sv&&sv.h)||ymS(new Date(n.getFullYear(),n.getMonth()+3,1));
+    rD.onchange=rH.onchange=()=>{ localStorage.setItem("cheq_rango",JSON.stringify({d:rD.value,h:rH.value})); renderInforme(); }; }
+  let d0=rD.value, h0=rH.value; if(d0>h0){ const t=d0; d0=h0; h0=t; }
+  const rMeses=[]; { let [y,m]=d0.split("-").map(Number); const [yh,mh]=h0.split("-").map(Number); while((y<yh||(y===yh&&m<=mh))&&rMeses.length<60){ rMeses.push(y+"-"+String(m).padStart(2,"0")); m++; if(m>12){m=1;y++;} } }
+  const rIdx={}; rMeses.forEach((k,i)=>rIdx[k]=i);
+  const rCant=rMeses.map(()=>0), rPag=rMeses.map(()=>0), rPend=rMeses.map(()=>0), rOtro=rMeses.map(()=>0);
+  base.forEach(c=>{ if(!c.fPago||noSuma(c))return; const i=rIdx[c.fPago.slice(0,7)]; if(i===undefined)return; const e=estadoEff(c);
+    rCant[i]++; if(isPaidInf(e))rPag[i]+=c.monto; else if(e==="emitido")rPend[i]+=c.monto; else rOtro[i]+=c.monto; });
+  const rLab=rMeses.map(k=>MESES[+k.slice(5,7)-1].slice(0,3)+" "+k.slice(2,4));
+  mkChart("chCant",{type:"bar",data:{labels:rLab,datasets:[{data:rCant,backgroundColor:PAL.acc,borderRadius:4}]},
+    options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:TX},grid:{display:false}},y:{beginAtZero:true,ticks:{color:TX,precision:0},grid:{color:GRID}}}}});
+  mkChart("chMontoMes",{type:"bar",data:{labels:rLab,datasets:[
+      {label:"Pagado",data:rPag,backgroundColor:PAL.pagado,borderRadius:4,stack:"m"},
+      {label:"Pendiente",data:rPend,backgroundColor:PAL.warn,borderRadius:4,stack:"m"},
+      {label:"Rechazado",data:rOtro,backgroundColor:PAL.rechazado,borderRadius:4,stack:"m"}]},
+    options:{plugins:{legend:{labels:{color:TX,boxWidth:12}},tooltip:{callbacks:{label:(t)=>t.dataset.label+": "+fmt(t.raw),footer:(it)=>"Total: "+fmt(it.reduce((a,x)=>a+x.raw,0))}}},
+      scales:{x:{stacked:true,ticks:{color:TX},grid:{display:false}},y:{stacked:true,ticks:{color:TX,callback:(v)=>v>=1e6?(v/1e6).toLocaleString("es-AR")+" M":v.toLocaleString("es-AR")},grid:{color:GRID}}}}});
 }
 
 /* ====== LISTENERS ====== */
