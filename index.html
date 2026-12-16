@@ -256,7 +256,8 @@
       <div class="chartbox"><h3>Estado del mes</h3><div class="cv"><canvas id="chEstado"></canvas></div></div>
       <div class="chartbox"><h3>Por banco (mes)</h3><div class="cv"><canvas id="chBanco"></canvas></div></div>
       <div class="chartbox wide"><h3>Por proveedor (mes)</h3><div class="cv"><canvas id="chProv"></canvas></div></div>
-      <div class="chartbox wide"><h3>Evolución anual — monto por fecha de pago (pagado vs pendiente)</h3><div class="cv"><canvas id="chAnual"></canvas></div></div>
+      <div class="chartbox"><h3>Evolución anual — monto por fecha de pago (pagado vs pendiente)</h3><div class="cv"><canvas id="chAnual"></canvas></div></div>
+      <div class="chartbox"><h3>Evolución anual — monto por fecha de débito (pagado vs pendiente)</h3><div class="cv"><canvas id="chAnualDeb"></canvas></div></div>
       <div class="chartbox wide"><h3>Flujo acumulado del año — a pagar vs pagado</h3><div class="cv"><canvas id="chAcum"></canvas></div></div>
       <div class="chartbox"><h3>Por tipo (mes)</h3><div class="cv"><canvas id="chTipo"></canvas></div></div>
       <div class="chartbox"><h3>Por clase (mes)</h3><div class="cv"><canvas id="chClase"></canvas></div></div>
@@ -877,6 +878,16 @@ function renderInforme(){
   mkChart("chAnual",{type:"line",data:{labels:MESES.map(m=>m.slice(0,3)),datasets:[
       {label:"Pagado",data:mPag,borderColor:PAL.pagado,backgroundColor:"rgba(63,208,138,.12)",fill:true,tension:.3},
       {label:"Pendiente",data:mPend,borderColor:PAL.warn,backgroundColor:"rgba(245,182,75,.10)",fill:true,tension:.3}]},
+    options:{plugins:{legend:{labels:{color:TX}}},scales:{x:{ticks:{color:TX},grid:{display:false}},y:{ticks:{color:TX},grid:{color:GRID}}}}});
+
+  // 16/12/2026 (Pablo): al lado, la misma evolucion por fecha de debito. Pagado va al mes de su fecha de debito (si no tiene, al de pago); pendiente al de pago, porque todavia no se debito.
+  const dPag=Array(12).fill(0),dPend=Array(12).fill(0);
+  base.forEach(c=>{ if(noSuma(c))return; const e=estadoEff(c); const paid=isPaidInf(e); if(!paid&&e!=="emitido")return;
+    const f=paid?(fdebEff(c)||c.fPago):c.fPago; if(!f||+f.slice(0,4)!==curY)return; const m=+f.slice(5,7)-1;
+    if(paid)dPag[m]+=c.monto; else dPend[m]+=c.monto; });
+  mkChart("chAnualDeb",{type:"line",data:{labels:MESES.map(m=>m.slice(0,3)),datasets:[
+      {label:"Pagado",data:dPag,borderColor:PAL.pagado,backgroundColor:"rgba(63,208,138,.12)",fill:true,tension:.3},
+      {label:"Pendiente",data:dPend,borderColor:PAL.warn,backgroundColor:"rgba(245,182,75,.10)",fill:true,tension:.3}]},
     options:{plugins:{legend:{labels:{color:TX}}},scales:{x:{ticks:{color:TX},grid:{display:false}},y:{ticks:{color:TX},grid:{color:GRID}}}}});
 
   let acTot=0,acPag=0; const cumTot=[],cumPag=[];
