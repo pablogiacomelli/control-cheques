@@ -896,16 +896,16 @@ function renderInforme(){
   const rMeses=[]; { let [y,m]=d0.split("-").map(Number); const [yh,mh]=h0.split("-").map(Number); while((y<yh||(y===yh&&m<=mh))&&rMeses.length<60){ rMeses.push(y+"-"+String(m).padStart(2,"0")); m++; if(m>12){m=1;y++;} } }
   const rIdx={}; rMeses.forEach((k,i)=>rIdx[k]=i);
   // 16/12: el monto se separa por estado (pagado, acordado, pedido de acuerdo, pendiente, rechazado); el tooltip muestra todos y el total
-  const rCant=rMeses.map(()=>0); const EST_R=[["pagado","Pagado",PAL.pagado],["acordado","Acordado",PAL.acordado],["pedido","Pedido de acuerdo",PAL.pur],["emitido","Pendiente",PAL.warn],["rechazado","Rechazado",PAL.rechazado]];
-  const rMon={}; EST_R.forEach(e=>rMon[e[0]]=rMeses.map(()=>0));
+  const rCant=rMeses.map(()=>0); const EST_R=[["pagado","Pagado",PAL.pagado],["emitido","Pendiente",PAL.warn],["rechazado","Rechazado",PAL.rechazado]]; // acordado y pedido de acuerdo cuentan como pagado (Pablo 16/12)
+  const rMon={}; EST_R.forEach(e=>rMon[e[0]]=rMeses.map(()=>0)); const rAcu=rMeses.map(()=>0);
   base.forEach(c=>{ if(!c.fPago||noSuma(c))return; const i=rIdx[c.fPago.slice(0,7)]; if(i===undefined)return; const e=estadoEff(c);
-    rCant[i]++; (rMon[e]||rMon.emitido)[i]+=c.monto; });
+    rCant[i]++; const k=isPaidInf(e)?"pagado":(e==="rechazado"?"rechazado":"emitido"); rMon[k][i]+=c.monto; if(e==="acordado"||e==="pedido") rAcu[i]+=c.monto; });
   const rLab=rMeses.map(k=>MESES[+k.slice(5,7)-1].slice(0,3)+" "+k.slice(2,4));
   mkChart("chCant",{type:"bar",data:{labels:rLab,datasets:[{data:rCant,backgroundColor:PAL.acc,borderRadius:4}]},
     options:{plugins:{legend:{display:false}},scales:{x:{ticks:{color:TX},grid:{display:false}},y:{beginAtZero:true,ticks:{color:TX,precision:0},grid:{color:GRID}}}}});
   mkChart("chMontoMes",{type:"bar",data:{labels:rLab,datasets:EST_R.map(e=>({label:e[1],data:rMon[e[0]],backgroundColor:e[2],borderRadius:4,stack:"m"}))},
     options:{interaction:{mode:"index",intersect:false},plugins:{legend:{labels:{color:TX,boxWidth:12}},
-      tooltip:{filter:(t)=>t.raw>0,callbacks:{label:(t)=>t.dataset.label+": "+fmt(t.raw),footer:(it)=>{ const i=it.length?it[0].dataIndex:0; return "Total: "+fmt(EST_R.reduce((a,e)=>a+rMon[e[0]][i],0))+" · "+rCant[i]+" cheques"; }}}},
+      tooltip:{filter:(t)=>t.raw>0,callbacks:{label:(t)=>t.dataset.label+": "+fmt(t.raw)+(t.dataset.label==="Pagado"&&rAcu[t.dataIndex]>0?" (incluye "+fmt(rAcu[t.dataIndex])+" acordado / pedido de acuerdo)":""),footer:(it)=>{ const i=it.length?it[0].dataIndex:0; return "Total: "+fmt(EST_R.reduce((a,e)=>a+rMon[e[0]][i],0))+" · "+rCant[i]+" cheques"; }}}},
       scales:{x:{stacked:true,ticks:{color:TX},grid:{display:false}},y:{stacked:true,ticks:{color:TX,callback:(v)=>v>=1e6?(v/1e6).toLocaleString("es-AR")+" M":v.toLocaleString("es-AR")},grid:{color:GRID}}}}});
 }
 
